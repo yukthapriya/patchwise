@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="Patchwise — AI agents that investigate vulnerabilities and ship verified fixes">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0d11"/>
+      <stop offset="1" stop-color="#0d1a1c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#3ee6c4" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#3ee6c4" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.035"/>
+    </pattern>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5ff0d2"/>
+      <stop offset="1" stop-color="#1fb89a"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" x2="1">
+      <stop offset="0" stop-color="#3ee6c4" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#3ee6c4" stop-opacity="1"/>
+      <stop offset="1" stop-color="#3ee6c4" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="r"><rect width="1280" height="420" rx="22"/></clipPath>
+  </defs>
+  <style>
+    .t{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+    .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    @keyframes scan{0%{transform:translateY(-140px)}100%{transform:translateY(160px)}}
+    @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+    @keyframes flow{to{stroke-dashoffset:-48}}
+    .scan{animation:scan 3.2s ease-in-out infinite alternate}
+    .b1{animation:blink 2.4s infinite}.b2{animation:blink 2.4s .8s infinite}.b3{animation:blink 2.4s 1.6s infinite}
+    .flow{stroke-dasharray:6 10;animation:flow 1.2s linear infinite}
+    @media (prefers-reduced-motion:reduce){.scan,.b1,.b2,.b3,.flow{animation:none}}
+  </style>
+  <g clip-path="url(#r)">
+    <rect width="1280" height="420" fill="url(#bg)"/>
+    <rect width="1280" height="420" fill="url(#grid)"/>
+    <rect width="1280" height="420" fill="url(#glow)"/>
+
+    <!-- left: wordmark -->
+    <g transform="translate(84 92)">
+      <path d="M26 0 0 11v17c0 16.3 11.1 29.1 26 32.6C40.9 57.1 52 44.3 52 28V11z" fill="url(#shield)"/>
+      <path d="m15 30 7.5 7.5L38 22" stroke="#06261f" stroke-width="5.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="72" y="44" class="t" font-size="46" font-weight="750" fill="#e7e9ee" letter-spacing="-1">Patchwise</text>
+    </g>
+    <text x="84" y="214" class="t" font-size="38" font-weight="700" fill="#e7e9ee" letter-spacing="-0.6">From CVE alert to verified fix.</text>
+    <text x="84" y="258" class="t" font-size="38" font-weight="700" fill="#3ee6c4" letter-spacing="-0.6">You just click approve.</text>
+    <text x="84" y="308" class="t" font-size="18" fill="#8b93a3">Seven AI agents research the advisory, trace exploitable code paths, score risk,</text>
+    <text x="84" y="334" class="t" font-size="18" fill="#8b93a3">write the patch and prove it in a sandbox before any PR is opened.</text>
+
+    <!-- right: terminal card -->
+    <g transform="translate(790 70)">
+      <rect width="410" height="282" rx="16" fill="#11141a" stroke="#2b323e"/>
+      <circle cx="24" cy="22" r="5.5" fill="#ff5f57"/><circle cx="42" cy="22" r="5.5" fill="#febc2e"/><circle cx="60" cy="22" r="5.5" fill="#28c840"/>
+      <text x="205" y="26" text-anchor="middle" class="m" font-size="11" fill="#5d6575">investigation · pyyaml 5.3.1</text>
+      <line x1="0" y1="42" x2="410" y2="42" stroke="#222832"/>
+      <g class="m" font-size="13">
+        <text x="22" y="72" fill="#3ee6c4">research</text><text x="132" y="72" fill="#c8ccd4">CVE-2020-14343 · CVSS 9.8</text>
+        <text x="22" y="98" fill="#3ee6c4">code</text><text x="132" y="98" fill="#c8ccd4">POST /config → yaml.load</text>
+        <text x="22" y="124" fill="#3ee6c4">risk</text><text x="132" y="124" fill="#ff4d6d" font-weight="700">98/100 · P0</text>
+        <text x="22" y="150" fill="#3ee6c4">remediate</text><text x="132" y="150" fill="#c8ccd4">5.4 ✗  5.4.1 ✗  6.0.4 ✓</text>
+        <text x="22" y="176" fill="#3ee6c4">validate</text><text x="132" y="176" fill="#4fd1a1">tests green · exploit blocked</text>
+        <text x="22" y="202" fill="#f2c94c">approval</text><text x="132" y="202" fill="#f2c94c">waiting for a human</text>
+      </g>
+      <rect x="22" y="226" width="366" height="34" rx="9" fill="#3ee6c4"/>
+      <text x="205" y="248" text-anchor="middle" class="t" font-size="14" font-weight="700" fill="#06261f">Approve &amp; open pull request</text>
+      <g class="scan"><rect x="0" y="120" width="410" height="2" fill="url(#fade)" opacity="0.5"/></g>
+    </g>
+
+    <!-- bottom: pipeline rail -->
+    <g transform="translate(84 382)">
+      <line x1="0" y1="0" x2="1112" y2="0" stroke="#222832" stroke-width="2"/>
+      <line x1="0" y1="0" x2="1112" y2="0" stroke="#3ee6c4" stroke-opacity=".55" stroke-width="2" class="flow"/>
+      <g class="m" font-size="11" fill="#5d6575" text-anchor="middle">
+        <circle cx="0" cy="0" r="4" fill="#3ee6c4"/>
+        <circle cx="159" cy="0" r="4" fill="#3ee6c4" class="b1"/><text x="159" y="-10">research</text>
+        <circle cx="318" cy="0" r="4" fill="#3ee6c4" class="b2"/><text x="318" y="-10">code analysis</text>
+        <circle cx="477" cy="0" r="4" fill="#3ee6c4" class="b3"/><text x="477" y="-10">risk</text>
+        <circle cx="636" cy="0" r="4" fill="#3ee6c4" class="b1"/><text x="636" y="-10">remediation</text>
+        <circle cx="795" cy="0" r="4" fill="#3ee6c4" class="b2"/><text x="795" y="-10">validation</text>
+        <circle cx="954" cy="0" r="4" fill="#f2c94c" class="b3"/><text x="954" y="-10">approval</text>
+        <circle cx="1112" cy="0" r="4" fill="#3ee6c4"/><text x="1112" y="-10">pull request</text>
+      </g>
+    </g>
+  </g>
+</svg>
