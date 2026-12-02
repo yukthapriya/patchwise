@@ -30,10 +30,10 @@ services:
       SANDBOX_MODE: docker
       SANDBOX_IMAGE: patchwise-sandbox:latest
       # sandbox containers are siblings on the host daemon, so the workspace must have the same path on both sides
-      WORKSPACE_DIR: /var/lib/patchwise/work
+      WORKSPACE_DIR: ${PATCHWISE_WORK:-/var/lib/patchwise/work}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - /var/lib/patchwise/work:/var/lib/patchwise/work
+      - ${PATCHWISE_WORK:-/var/lib/patchwise/work}:${PATCHWISE_WORK:-/var/lib/patchwise/work}
     ports: ["8000:8000"]
     restart: unless-stopped
 
