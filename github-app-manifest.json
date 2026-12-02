@@ -1,0 +1,15 @@
+{
+  "name": "Patchwise",
+  "url": "https://github.com/yukthapriya/patchwise",
+  "hook_attributes": {"url": "https://YOUR-HOST/api/webhooks/github"},
+  "redirect_url": "https://YOUR-HOST/",
+  "public": false,
+  "default_permissions": {
+    "contents": "write",
+    "pull_requests": "write",
+    "issues": "write",
+    "metadata": "read",
+    "vulnerability_alerts": "read"
+  },
+  "default_events": ["dependabot_alert", "push", "installation_repositories"]
+}

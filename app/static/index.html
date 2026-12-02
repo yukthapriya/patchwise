@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patchwise — AI vulnerability investigation & remediation</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%233ee6c4'/></svg>">
+<style>
+:root{
+  --bg:#0b0d11;--panel:#11141a;--panel2:#161a21;--line:#222832;--line2:#2b323e;
+  --text:#e7e9ee;--muted:#8b93a3;--dim:#5d6575;
+  --accent:#3ee6c4;--accent-ink:#06261f;
+  --crit:#ff4d6d;--high:#ff8a3d;--med:#f2c94c;--low:#4fd1a1;--info:#6aa8ff;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 var(--sans)}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1217,#0b0d11)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;font-size:16px}
+.brand svg{width:22px;height:22px}
+.brand small{white-space:nowrap;font-weight:500;color:var(--muted);font-size:12px;margin-left:6px}
+.chips{display:flex;gap:6px;margin-left:8px;flex-wrap:wrap}
+.chip{font:11px/1 var(--mono);padding:5px 8px;border:1px solid var(--line2);border-radius:999px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.chip i{width:6px;height:6px;border-radius:50%;background:var(--dim);display:inline-block}
+.chip.on i{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.chip.warn i{background:var(--med)}
+.spacer{flex:1}
+.btn{white-space:nowrap;border:1px solid var(--line2);background:var(--panel2);padding:7px 12px;border-radius:8px;cursor:pointer;transition:.15s}
+.btn:hover{border-color:#3a4352;background:#1b2029}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{border-color:#4a2530;color:#ff9fb0}
+.btn:disabled{opacity:.5;cursor:default}
+main{display:grid;grid-template-columns:380px 1fr;min-height:0}
+aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+.stat{padding:12px 14px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat b{display:block;font:600 20px/1.1 var(--mono)}
+.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.filters{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);overflow-x:auto}
+.filters button{border:1px solid transparent;background:none;color:var(--muted);padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;font-size:12px}
+.filters button.active{border-color:var(--line2);color:var(--text);background:var(--panel2)}
+.list{overflow:auto;flex:1}
+.item{padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:4px 1fr auto;gap:12px;align-items:start}
+.item:hover{background:#0f1218}
+.item.sel{background:#121821}
+.sevbar{width:4px;height:100%;min-height:38px;border-radius:2px;background:var(--dim)}
+.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .m{font:12px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.score{font:600 15px var(--mono);text-align:right}
+.status{font:10.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.5px;padding:4px 7px;border-radius:5px;border:1px solid var(--line2);color:var(--muted);display:inline-block;margin-top:4px}
+.status.awaiting_approval{color:#111;background:var(--med);border-color:var(--med)}
+.status.pr_opened,.status.patch_ready{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+.status.running,.status.queued{color:var(--info);border-color:#25406b}
+.status.failed,.status.needs_human{color:var(--crit);border-color:#5a2232}
+.status.not_affected{color:var(--low);border-color:#1f4a3a}
+.detail{overflow:auto;min-height:0}
+.empty{display:grid;place-items:center;height:100%;color:var(--muted);text-align:center;padding:40px}
+.empty h2{color:var(--text);font-weight:650;margin:12px 0 6px}
+.dh{padding:22px 28px 16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:20px}
+.dh h1{font-size:20px;margin:0 0 6px;line-height:1.3}
+.meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font:12px var(--mono)}
+.sev{font:600 11px/1 var(--mono);text-transform:uppercase;padding:5px 8px;border-radius:5px;letter-spacing:.5px}
+.sev.critical{background:rgba(255,77,109,.14);color:var(--crit)}
+.sev.high{background:rgba(255,138,61,.14);color:var(--high)}
+.sev.medium{background:rgba(242,201,76,.14);color:var(--med)}
+.sev.low{background:rgba(79,209,161,.14);color:var(--low)}
+.dial{width:92px;height:92px;position:relative}
+.dial svg{transform:rotate(-90deg)}
+.dial .v{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.dial .v b{font:700 22px/1 var(--mono);display:block}
+.dial .v span{font:10px var(--mono);color:var(--muted)}
+.pipeline{display:flex;padding:16px 28px;gap:0;border-bottom:1px solid var(--line);overflow-x:auto}
+.stage{flex:1;min-width:104px;position:relative;padding-top:22px}
+.stage:before{content:"";position:absolute;top:8px;left:0;right:0;height:2px;background:var(--line2)}
+.stage:first-child:before{left:50%}.stage:last-child:before{right:50%}
+.stage .dot{position:absolute;top:2px;left:50%;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid var(--line2)}
+.stage.done:before{background:var(--accent)}
+.stage.done .dot{background:var(--accent);border-color:var(--accent)}
+.stage.active .dot{border-color:var(--info);background:var(--info);box-shadow:0 0 0 5px rgba(106,168,255,.18);animation:pulse 1.4s infinite}
+.stage.wait .dot{border-color:var(--med);background:var(--med);box-shadow:0 0 0 5px rgba(242,201,76,.18)}
+.stage.fail .dot{border-color:var(--crit);background:var(--crit)}
+.stage.skip .dot{border-style:dashed}
+.stage label{display:block;text-align:center;font-size:12px;color:var(--muted)}
+.stage.done label,.stage.active label,.stage.wait label{color:var(--text)}
+@keyframes pulse{50%{box-shadow:0 0 0 9px rgba(106,168,255,.05)}}
+.approval{margin:18px 28px 0;padding:16px 18px;border:1px solid #5a4a1a;background:linear-gradient(90deg,rgba(242,201,76,.08),rgba(242,201,76,.02));border-radius:12px;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center}
+.approval h3{margin:0 0 4px;font-size:15px}
+.approval p{margin:0;color:var(--muted);font-size:13px}
+.approval textarea{grid-column:1/-1;background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;min-height:38px;resize:vertical}
+.approval .acts{display:flex;gap:8px}
+.tabs{display:flex;gap:4px;padding:0 28px;border-bottom:1px solid var(--line);margin-top:14px}
+.tab{padding:10px 12px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-weight:500}
+.tab.active{color:var(--text);border-color:var(--accent)}
+.tab .n{font:11px var(--mono);color:var(--dim);margin-left:4px}
+.pane{padding:20px 28px 40px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 10px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;font-weight:600}
+.card p{margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td code,.mono{font:12.5px var(--mono)}
+ul.ev{margin:0;padding-left:18px}
+ul.ev li{margin:3px 0}
+pre{margin:0;font:12.5px/1.55 var(--mono);overflow:auto;background:#0a0c10;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.diff .a{color:#8ff0bf;background:rgba(79,209,161,.07);display:block}
+.diff .d{color:#ff9fb0;background:rgba(255,77,109,.07);display:block}
+.diff .h{color:var(--info);display:block}
+.diff .f{color:var(--text);font-weight:700;display:block;margin-top:10px}
+.diff .c{display:block;color:var(--muted)}
+.site{margin-bottom:14px}
+.site .lbl{font:12px var(--mono);color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between}
+.path{font:12px var(--mono);padding:8px 10px;background:var(--panel2);border-radius:8px;margin:6px 0;word-break:break-all}
+.path span{color:var(--accent)}
+.step{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+.step summary{padding:10px 14px;cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none}
+.step summary::-webkit-details-marker{display:none}
+.step .ok{color:var(--low)}.step .no{color:var(--crit)}
+.step summary .r{margin-left:auto;font:11px var(--mono);color:var(--muted)}
+.step pre{border:0;border-top:1px solid var(--line);border-radius:0;max-height:300px}
+.rg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.rg .box{padding:14px;border-radius:10px;border:1px solid var(--line)}
+.rg .box.red{border-color:#5a2232;background:rgba(255,77,109,.06)}
+.rg .box.green{border-color:#1f4a3a;background:rgba(79,209,161,.06)}
+.rg b{font:600 13px var(--mono)}
+.timeline{position:relative;padding-left:22px}
+.timeline:before{content:"";position:absolute;left:6px;top:4px;bottom:4px;width:2px;background:var(--line)}
+.tl{position:relative;margin-bottom:12px}
+.tl:before{content:"";position:absolute;left:-20px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--line2);border:2px solid var(--bg)}
+.tl.error:before{background:var(--crit)}.tl.warn:before{background:var(--med)}
+.tl .who{font:11px var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.5px}
+.tl .when{font:11px var(--mono);color:var(--dim);margin-left:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:9}
+.modal.open{display:grid}
+.modal .box{width:min(520px,92vw);background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:22px}
+.modal h3{margin:0 0 4px}
+.modal p{color:var(--muted);margin:0 0 14px;font-size:13px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.field input,.field select{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:9px 10px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--panel2);border:1px solid var(--line2);padding:10px 14px;border-radius:10px;display:none;z-index:10;max-width:420px}
+.banner{background:rgba(106,168,255,.08);border-bottom:1px solid #25406b;color:#b9d3ff;padding:8px 20px;font-size:12.5px}
+.muted{color:var(--muted)}
+@media (max-width:900px){main{grid-template-columns:1fr}aside{max-height:40vh}.grid2,.rg{grid-template-columns:1fr}.dh{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div>
+    <div id="demoBanner" class="banner" style="display:none"></div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="#3ee6c4"/><path d="m11 16 3.5 3.5L21.5 12" stroke="#06261f" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Patchwise <small>vulnerability investigation &amp; remediation agents</small>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="spacer"></div>
+      <button class="btn" onclick="openModal('scan')">Scan repository</button>
+      <button class="btn primary" onclick="openModal('inv')">Investigate package</button>
+      <button class="btn" id="tokBtn" onclick="setToken()" title="API token">🔑</button>
+    </header>
+  </div>
+  <main>
+    <aside>
+      <div class="stats" id="stats"></div>
+      <div class="filters" id="filters"></div>
+      <div class="list" id="list"></div>
+    </aside>
+    <section class="detail" id="detail">
+      <div class="empty"><div><svg width="44" height="44" viewBox="0 0 32 32"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="none" stroke="#2b323e" stroke-width="1.5"/></svg><h2>Select an investigation</h2><p>Or scan a repository to find vulnerable dependencies.</p></div></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="m-scan"><div class="box">
+  <h3>Scan a repository</h3><p>Clones the repo, checks every pinned dependency against OSV, and opens an investigation for each vulnerable package.</p>
+  <div class="field"><label>Repository URL</label><input id="s-url" placeholder="https://github.com/acme/api"></div>
+  <div class="field"><label>Branch (optional)</label><input id="s-ref" placeholder="main"></div>
+  <div class="row"><button class="btn" onclick="closeModals()">Cancel</button><button class="btn primary" onclick="submitScan()">Scan</button></div>
+</div></div>
+<div class="modal" id="m-inv"><div class="box">
+  <h3>Investigate a package</h3><p>Run the full agent pipeline for one dependency, optionally pinned to specific advisories.</p>
+  <div class="field"><label>Repository URL</label><input id="i-url" placeholder="https://github.com/acme/api"></div>
+  <div class="row"><div class="field"><label>Package</label><input id="i-pkg" placeholder="pyyaml"></div>
+  <div class="field"><label>Ecosystem</label><select id="i-eco"><option>PyPI</option><option>npm</option></select></div></div>
+  <div class="field"><label>Advisory IDs (optional, comma separated)</label><input id="i-adv" placeholder="GHSA-8q59-q68h-6hv4, CVE-2020-14343"></div>
+  <div class="row"><button class="btn" onclick="closeModals()">Cancel</button><button class="btn primary" onclick="submitInv()">Start investigation</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DEMO = window.PATCHWISE_DEMO || null;
+const STAGES = [["orchestrator","Plan"],["research","Research"],["code_analysis","Code analysis"],["risk","Risk"],["remediation","Remediation"],["validation","Validation"],["approval","Approval"],["pr","Pull request"]];
+const FILTERS = [["","All"],["awaiting_approval","Needs approval"],["running","Running"],["pr_opened","PR opened"],["patch_ready","Patch ready"],["not_affected","Not affected"],["needs_human","Needs human"],["failed","Failed"]];
+const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let token = store.get("pw_token") || "";
+let state = {list:[], sel:null, detail:null, filter:"", tab:"overview"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sevColor = s => ({critical:"var(--crit)",high:"var(--high)",medium:"var(--med)",low:"var(--low)"}[s]||"var(--dim)");
+function toast(msg){const t=$("#toast");t.textContent=msg;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",4200)}
+
+async function api(path, opts={}){
+  if (DEMO) return demoApi(path, opts);
+  const r = await fetch(path, {...opts, headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...(opts.headers||{})}});
+  if (r.status===401){ setToken(true); throw new Error("Unauthorized"); }
+  if (!r.ok){ let d; try{d=(await r.json()).detail}catch{}; throw new Error(d||r.statusText); }
+  return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
+}
+function demoApi(path, opts){
+  const invs = DEMO.investigations;
+  if (path==="/api/health") return Promise.resolve(DEMO.health);
+  if (path.startsWith("/api/stats")){ const by={}; invs.forEach(i=>by[i.status]=(by[i.status]||0)+1); return Promise.resolve({by_status:by}); }
+  if (path.startsWith("/api/investigations?")||path==="/api/investigations"&&!opts.method){ const f=new URLSearchParams(path.split("?")[1]).get("status"); return Promise.resolve(invs.filter(i=>!f||i.status===f)); }
+  const m = path.match(/^\/api\/investigations\/([^/]+)(\/decision)?$/);
+  if (m && m[2]){ const i=invs.find(x=>x.id===m[1]); const b=JSON.parse(opts.body); i.status=b.approved?"patch_ready":"rejected";
+    i.events.push({id:9e9,agent:"approval",level:"info",message:(b.approved?"Approved":"Rejected")+" by "+(b.by||"you")+" (demo — no repository was changed)",data:{},created_at:new Date().toISOString()}); return Promise.resolve({ok:true}); }
+  if (m) return Promise.resolve(invs.find(x=>x.id===m[1]));
+  return Promise.reject(new Error("This is a read-only demo snapshot — connect a Patchwise server to run new investigations."));
+}
+function setToken(force){
+  if (DEMO) return toast("Demo mode — no token needed");
+  const t = prompt(force?"Enter your Patchwise API token (ADMIN_TOKEN):":"API token", token||"");
+  if (t!==null){ token=t.trim(); store.set("pw_token", token); refresh(); }
+}
+function openModal(k){ $("#m-"+k).classList.add("open"); }
+function closeModals(){ document.querySelectorAll(".modal").forEach(m=>m.classList.remove("open")); }
+async function submitScan(){
+  try{ closeModals(); toast("Scanning…"); const r = await api("/api/scans",{method:"POST",body:JSON.stringify({repo_url:$("#s-url").value.trim(),ref:$("#s-ref").value.trim()||null})});
+    toast(`Scanned ${r.dependencies} deps · ${r.vulnerable} vulnerable · ${r.created.length} new investigation(s)`); refresh(); }catch(e){ toast("Scan failed: "+e.message) }
+}
+async function submitInv(){
+  try{ const adv=$("#i-adv").value.split(",").map(s=>s.trim()).filter(Boolean);
+    const r = await api("/api/investigations",{method:"POST",body:JSON.stringify({repo_url:$("#i-url").value.trim(),package:$("#i-pkg").value.trim(),ecosystem:$("#i-eco").value,advisory_ids:adv.length?adv:null})});
+    closeModals(); select(r.id); refresh(); }catch(e){ toast("Failed: "+e.message) }
+}
+
+async function refresh(){
+  try{
+    const [h, st, list] = await Promise.all([api("/api/health"), api("/api/stats"), api("/api/investigations"+(state.filter?"?status="+state.filter:""))]);
+    $("#chips").innerHTML = [
+      [h.llm?"on":"warn", h.llm?("LLM "+(h.model||"")):"LLM off · rule-based"],
+      [h.sandbox==="docker"?"on":"warn", "sandbox "+h.sandbox],
+      [h.advisory_source==="osv"?"on":"warn", "advisories "+h.advisory_source],
+      [h.github!=="none"?"on":"warn", "github "+h.github]].map(([c,t])=>`<span class="chip ${c}"><i></i>${esc(t)}</span>`).join("");
+    const b = st.by_status||{}; const tot = Object.values(b).reduce((a,c)=>a+c,0);
+    $("#stats").innerHTML = [["Total",tot],["Need approval",b.awaiting_approval||0],["Fixed",(b.pr_opened||0)+(b.patch_ready||0)],["Not affected",b.not_affected||0]].map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+    $("#filters").innerHTML = FILTERS.map(([k,l])=>`<button class="${state.filter===k?"active":""}" onclick="state.filter='${k}';refresh()">${l}</button>`).join("");
+    state.list = list;
+    $("#list").innerHTML = list.length ? list.map(i=>`<div class="item ${state.sel===i.id?"sel":""}" onclick="select('${i.id}')">
+      <div class="sevbar" style="background:${sevColor(i.severity)}"></div>
+      <div style="min-width:0"><div class="t">${esc(i.package)} <span class="muted mono" style="font-weight:400">${esc(i.current_version||"")}</span></div>
+      <div class="m">${esc(i.repo)} · ${esc((i.advisory_ids||[]).join(", ")||"—")}</div>
+      <span class="status ${i.status}">${i.status.replace(/_/g," ")}</span></div>
+      <div class="score" style="color:${sevColor(i.severity)}">${i.risk_score!=null?Math.round(i.risk_score):"··"}</div></div>`).join("")
+      : `<div class="empty"><div><p>No investigations yet.</p></div></div>`;
+    if (state.sel) loadDetail();
+  }catch(e){ if(e.message!=="Unauthorized") console.error(e) }
+}
+async function select(id){ state.sel=id; state.tab = state.tab||"overview"; document.querySelectorAll(".item").forEach(n=>n.classList.toggle("sel", n.getAttribute("onclick").includes(id))); await loadDetail(); }
+async function loadDetail(){ const d = await api("/api/investigations/"+state.sel); state.detail=d; renderDetail(); }
+
+function stageStates(d){
+  const ev = new Set(d.events.map(e=>e.agent)); const r=d.report||{}; const s=d.status; const out={};
+  const order = STAGES.map(x=>x[0]); let reached = -1;
+  order.forEach((k,i)=>{ if (ev.has(k==="pr"?"__":k) || (k==="pr"&&d.pr_url)) reached=i; });
+  order.forEach((k,i)=>{ out[k] = i<reached ? "done" : i===reached ? "done" : "pending"; });
+  const lastAgent = d.events.length ? d.events[d.events.length-1].agent : null;
+  if (s==="running"||s==="queued"){ const i=order.indexOf(lastAgent); if(i>=0){out[order[i]]="active"} }
+  if (s==="awaiting_approval"){ out.approval="wait"; }
+  if (s==="approved"){ out.approval="done"; out.pr="active"; }
+  if (s==="pr_opened"||s==="patch_ready"){ out.approval="done"; out.pr="done"; }
+  if (s==="rejected"){ out.approval="fail"; }
+  if (s==="failed"||s==="needs_human"){ const i=order.indexOf(lastAgent); if(i>=0) out[order[i]]="fail"; }
+  if (s==="not_affected"){ order.forEach(k=>{ if(out[k]==="pending") out[k]="skip"; }); }
+  return out;
+}
+function dial(v, sev){
+  const p = Math.max(0,Math.min(100,v||0)), C=2*Math.PI*38;
+  return `<div class="dial"><svg width="92" height="92"><circle cx="46" cy="46" r="38" stroke="#222832" stroke-width="8" fill="none"/><circle cx="46" cy="46" r="38" stroke="${sevColor(sev)}" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${C*p/100} ${C}"/></svg><div class="v"><div><b>${v!=null?Math.round(v):"–"}</b><span>RISK /100</span></div></div></div>`;
+}
+function diffHtml(t){ return (t||"").split("\n").map(l=>{ const c = l.startsWith("diff --git")?"f":l.startsWith("@@")?"h":(l.startsWith("+")&&!l.startsWith("+++"))?"a":(l.startsWith("-")&&!l.startsWith("---"))?"d":"c"; return `<span class="${c}">${esc(l)||" "}</span>`; }).join(""); }
+
+function renderDetail(){
+  const d = state.detail; if(!d) return; const r = d.report||{}; const risk=r.risk||{}; const res=r.research||{}; const code=r.code||{}; const rem=r.remediation||{}; const val=r.validation||{};
+  const st = stageStates(d);
+  const tabs = [["overview","Overview"],["code","Code paths",(code.vulnerable_calls||[]).length],["fix","Fix",(rem.manifest_changes||[]).length+(rem.code_edits||[]).length],["validation","Validation",(val.steps||[]).length],["timeline","Timeline",d.events.length]];
+  let pane = "";
+  if (state.tab==="overview"){
+    pane = `<div class="grid2">
+      <div class="card"><h4>Impact</h4><p>${esc(res.insight?.impact_summary||d.summary||"Investigating…")}</p>
+        ${(res.insight?.exploit_preconditions||[]).length?`<h4 style="margin-top:14px">Preconditions</h4><ul class="ev">${res.insight.exploit_preconditions.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}</div>
+      <div class="card"><h4>Risk assessment ${risk.priority?`· ${risk.priority}`:""}</h4><p>${esc(risk.rationale||"—")}</p>
+        ${(risk.evidence||[]).length?`<ul class="ev">${risk.evidence.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}</div></div>
+      <div class="card" style="margin-top:16px"><h4>Advisories</h4><table><tr><th>ID</th><th>CVE</th><th>Severity</th><th>CVSS</th><th>Summary</th></tr>
+      ${(res.advisories||[]).map(a=>`<tr><td><a class="mono" href="${esc((a.references||[])[0]||"#")}" target="_blank" rel="noopener">${esc(a.id)}</a></td><td class="mono">${esc(a.cve||"—")}</td><td><span class="sev ${a.severity}">${esc(a.severity)}</span></td><td class="mono">${a.cvss_score??"—"}</td><td>${esc(a.summary)}</td></tr>`).join("")||`<tr><td colspan=5 class="muted">—</td></tr>`}</table>
+      ${res.fix_version?`<p style="margin-top:12px" class="muted">Minimal safe version: <b class="mono" style="color:var(--accent)">${esc(res.fix_version)}</b></p>`:""}</div>
+      ${d.pr_url?`<div class="card" style="margin-top:16px"><h4>Pull request</h4><a href="${esc(d.pr_url)}" target="_blank" rel="noopener">${esc(d.pr_url)}</a></div>`:""}
+      ${d.error?`<div class="card" style="margin-top:16px;border-color:#5a2232"><h4>Error</h4><pre>${esc(d.error)}</pre></div>`:""}`;
+  } else if (state.tab==="code"){
+    pane = `<div class="card" style="margin-bottom:16px"><h4>Reachability</h4>${(code.reachable_paths||[]).length?code.reachable_paths.map(p=>`<div class="path">${p.map(x=>`<span>${esc(x)}</span>`).join(" → ")}</div>`).join(""):`<p class="muted">No path from an entrypoint to vulnerable code was found.</p>`}
+      <p class="muted" style="margin-top:10px">${code.files_scanned||0} files scanned · ${(code.imports||[]).length} imports · ${(code.calls||[]).length} calls · ${(code.entrypoints||[]).length} entrypoints</p></div>
+      ${code.assessment?`<div class="card" style="margin-bottom:16px"><h4>Taint review · ${esc(code.assessment.exploitability)}</h4><p>${esc(code.assessment.rationale)}</p></div>`:""}
+      ${(code.snippets||[]).map(s=>`<div class="site"><div class="lbl"><span>${esc(s.file)}:${s.line} · ${esc(s.symbol)}</span><span>${esc(s.function||"")}</span></div><pre>${esc(s.snippet)}</pre></div>`).join("")||`<p class="muted">No vulnerable call sites.</p>`}`;
+  } else if (state.tab==="fix"){
+    pane = `<div class="card" style="margin-bottom:16px"><h4>Proposed change · attempt ${rem.attempt||"–"}</h4><p>${esc(rem.explanation||"—")}</p>
+      <ul class="ev">${(rem.manifest_changes||[]).map(c=>`<li class="mono">${esc(c.file)}: ${esc(c.from)} → ${esc(c.to)}</li>`).join("")}${(rem.code_edits||[]).map(c=>`<li class="mono">${esc(c.file)}: ${esc(c.rule||c.kind)}</li>`).join("")}${rem.test_file?`<li class="mono">+ ${esc(rem.test_file)}</li>`:""}</ul>
+      ${DEMO||!d.patch?"":`<p style="margin-top:10px"><a href="#" onclick="downloadPatch();return false">Download .patch</a></p>`}</div>
+      <pre class="diff">${diffHtml(d.patch||rem.diff||"")}</pre>`;
+  } else if (state.tab==="validation"){
+    const rg = val.red_green;
+    pane = (rg?`<div class="rg"><div class="box red"><b>${esc(d.package)}==${esc(rg.vulnerable_version)}</b><div class="muted">vulnerable version</div><p style="margin:8px 0 0">Security test ${rg.test_failed_on_vulnerable?"<b style='color:var(--crit)'>FAILS</b> ✓ detects the vulnerability":"passes ⚠"}</p></div>
+      <div class="box green"><b>${esc(d.package)}==${esc(val.installed_version)}</b><div class="muted">patched version</div><p style="margin:8px 0 0">Security test + full suite <b style="color:var(--low)">PASS</b></p></div></div>`:"")
+      + ((val.steps||[]).map(s=>`<details class="step"><summary><span class="${s.ok?"ok":"no"}">${s.ok?"✓":"✗"}</span> ${esc(s.label)}<span class="r">${s.command?`${esc(s.network)} · ${s.duration_s}s · exit ${s.exit_code}`:""}</span></summary>${s.command?`<pre>$ ${esc(s.command)}\n${esc((s.stdout||"")+(s.stderr||""))}</pre>`:`<pre>${esc(s.detail||"")}</pre>`}</details>`).join("")||`<p class="muted">Not validated yet.</p>`);
+  } else {
+    pane = `<div class="timeline">${d.events.map(e=>`<div class="tl ${e.level}"><span class="who">${esc(e.agent)}</span><span class="when">${new Date(e.created_at).toLocaleTimeString()}</span><div>${esc(e.message)}</div></div>`).join("")}</div>`;
+  }
+  $("#detail").innerHTML = `
+    <div class="dh"><div><h1>${esc(d.title||d.package)}</h1>
+      <div class="meta"><span>${esc(d.repo)}</span><span>${esc(d.ecosystem)} · ${esc(d.package)} ${esc(d.current_version||"")}</span>${d.severity?`<span class="sev ${d.severity}">${esc(d.severity)}</span>`:""}<span class="status ${d.status}" style="margin:0">${d.status.replace(/_/g," ")}</span><span>${esc(d.source)}</span></div></div>
+      ${dial(d.risk_score, d.severity)}</div>
+    <div class="pipeline">${STAGES.map(([k,l])=>`<div class="stage ${st[k]}"><span class="dot"></span><label>${l}</label></div>`).join("")}</div>
+    ${d.status==="awaiting_approval"?`<div class="approval"><div><h3>Approve this fix?</h3><p>Validated in an isolated sandbox. Approving commits the patch to a new branch and opens a pull request${d.repo_url.startsWith("https://github.com/")?` on <b>${esc(d.repo)}</b>`:""}.</p></div>
+      <div class="acts"><button class="btn danger" onclick="decide(false)">Reject</button><button class="btn primary" onclick="decide(true)">Approve &amp; open PR</button></div>
+      <textarea id="cmt" placeholder="Optional review comment"></textarea></div>`:""}
+    <div class="tabs">${tabs.map(([k,l,n])=>`<div class="tab ${state.tab===k?"active":""}" onclick="state.tab='${k}';renderDetail()">${l}${n?`<span class="n">${n}</span>`:""}</div>`).join("")}</div>
+    <div class="pane">${pane}</div>`;
+}
+async function decide(ok){
+  const by = DEMO ? "demo-reviewer" : (store.get("pw_user") || prompt("Your name (recorded in the audit log):","") || "reviewer");
+  store.set("pw_user", by);
+  try{ await api(`/api/investigations/${state.sel}/decision`,{method:"POST",body:JSON.stringify({approved:ok,comment:$("#cmt")?.value||null,by})}); toast(ok?"Approved — opening pull request…":"Rejected"); refresh(); }catch(e){ toast(e.message) }
+}
+async function downloadPatch(){
+  const t = await api(`/api/investigations/${state.sel}/patch`); const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([t],{type:"text/x-diff"})); a.download=`patchwise-${state.sel.slice(0,8)}.patch`; a.click();
+}
+if (DEMO){ $("#demoBanner").style.display="block"; $("#demoBanner").innerHTML = DEMO.banner; }
+else if (!token) setTimeout(()=>setToken(true), 300);
+refresh(); setInterval(()=>{ if(!DEMO) refresh() }, 2500);
+if (DEMO && DEMO.investigations[0]) select(DEMO.investigations[0].id);
+</script>
+</body>
+</html>

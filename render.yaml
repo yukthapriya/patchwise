@@ -1,0 +1,29 @@
+# Render Blueprint: https://render.com/deploy?repo=<your-repo-url>
+# Note: Render has no Docker daemon, so validation runs with SANDBOX_MODE=local inside the
+# service container. For hard isolation of untrusted code use docker-compose.yml on a VM.
+databases:
+  - name: patchwise-db
+    plan: basic-256mb
+    databaseName: patchwise
+    postgresMajorVersion: "16"
+services:
+  - type: web
+    name: patchwise
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: {name: patchwise-db, property: connectionString}
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_APP_PRIVATE_KEY
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        generateValue: true
+      - key: SANDBOX_MODE
+        value: local
